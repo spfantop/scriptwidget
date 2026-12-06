@@ -1,5 +1,7 @@
 import Foundation
 import JavaScriptCore
+import CoreLocation
+import Contacts
 import MapKit
 #if os(macOS)
 import AppKit
@@ -31,7 +33,9 @@ struct ScriptWidgetMapOptions {
         }
     }
     static func geocode(_ address: String) -> ScriptWidgetRuntimePromise {
+        #if compiler(>=6.2)
         if #available(iOS 26.0, macOS 26.0, *) { return modernGeocode(address: address) }
+        #endif
         return lookup { request in request.naturalLanguageQuery = try ScriptWidgetSystemOptions.text(address, maximum: 256); request.resultTypes = .address }
     }
     private static func lookup(_ configure: @escaping (MKLocalSearch.Request) throws -> Void) -> ScriptWidgetRuntimePromise {
@@ -56,6 +60,7 @@ struct ScriptWidgetMapOptions {
     static func reverseGeocode(_ options: [String: Any]?) -> ScriptWidgetRuntimePromise {
         ScriptWidgetSystemServices.perform(.maps) { context, finish in
             let value = try ScriptWidgetMapOptions(options ?? [:], fields: [])
+            #if compiler(>=6.2)
             if #available(iOS 26.0, macOS 26.0, *) {
                 DispatchQueue.main.async {
                     do {
@@ -72,25 +77,41 @@ struct ScriptWidgetMapOptions {
                 }
                 return
             }
+            #endif
             let geocoder = CLGeocoder()
             let cancellation = ScriptWidgetQueryCancellation(session: context.state.executionSession)
             guard cancellation.install({ geocoder.cancelGeocode() }) else { throw ScriptWidgetSystemServiceError.unavailable }
             geocoder.reverseGeocodeLocation(CLLocation(latitude: value.coordinate.latitude, longitude: value.coordinate.longitude)) { places, error in
                 cancellation.complete()
                 guard error == nil else { finish(.failure(ScriptWidgetSystemServiceError.unavailable)); return }
-                finish(.success((places ?? []).prefix(5).map { place in
-                    ["name": String((place.name ?? "").prefix(256)), "address": String([place.name, place.locality, place.administrativeArea, place.country].compactMap { $0 }.joined(separator: ", ").prefix(512)), "latitude": place.location?.coordinate.latitude ?? value.coordinate.latitude, "longitude": place.location?.coordinate.longitude ?? value.coordinate.longitude] as [String: Any]
-                }))
+                let rows: [[String: Any]] = (places ?? []).prefix(5).map { place in
+                    let address = [place.name, place.locality, place.administrativeArea, place.country]
+                        .compactMap { $0 }
+                        .joined(separator: ", ")
+                    let coordinate = place.location?.coordinate ?? value.coordinate
+                    return [
+                        "name": String((place.name ?? "").prefix(256)),
+                        "address": String(address.prefix(512)),
+                        "latitude": coordinate.latitude,
+                        "longitude": coordinate.longitude,
+                    ]
+                }
+                finish(.success(rows))
             }
         }
     }
     private static func mapItem(_ item: MKMapItem) -> [String: Any] {
-        let coordinate: CLLocationCoordinate2D
-        let address: String
-        if #available(iOS 26.0, macOS 26.0, *) { coordinate = item.location.coordinate; address = item.address?.fullAddress ?? "" }
-        else { coordinate = item.placemark.coordinate; address = item.placemark.title ?? "" }
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            return mapItem(item, coordinate: item.location.coordinate, address: item.address?.fullAddress ?? "")
+        }
+        #endif
+        return mapItem(item, coordinate: item.placemark.coordinate, address: item.placemark.title ?? "")
+    }
+    private static func mapItem(_ item: MKMapItem, coordinate: CLLocationCoordinate2D, address: String) -> [String: Any] {
         return ["name": String((item.name ?? "").prefix(256)), "address": String(address.prefix(512)), "latitude": coordinate.latitude, "longitude": coordinate.longitude]
     }
+    #if compiler(>=6.2)
     @available(iOS 26.0, macOS 26.0, *)
     private static func modernGeocode(address: String) -> ScriptWidgetRuntimePromise {
         ScriptWidgetSystemServices.perform(.maps) { context, finish in
@@ -110,6 +131,7 @@ struct ScriptWidgetMapOptions {
             }
         }
     }
+    #endif
     static func snapshot(_ options: [String: Any]?) -> ScriptWidgetRuntimePromise {
         ScriptWidgetSystemServices.perform(.maps) { context, finish in
             let value = try ScriptWidgetMapOptions(options ?? [:], fields: ["size"])
