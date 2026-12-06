@@ -13,6 +13,24 @@ jobs:
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v7
+      - name: Configure the standalone Mac library
+        run: |
+          # The compatibility app and widget share their own sandbox library.
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          for root in (Path("Shared/ScriptWidgetRuntime"), Path("macOS")):
+              for source in root.rglob("*.swift"):
+                  old = source.read_text()
+                  new = old.replace('"group.everettjf.scriptwidget"', '"group.local.spfantop.hotnews.mac15"')
+                  if new != old:
+                      source.write_text(new)
+          project = Path("macOS/ScriptWidgetMac.xcodeproj/project.pbxproj")
+          settings = project.read_text().replace(
+              "PRODUCT_BUNDLE_IDENTIFIER = com.everettjf.scriptwidget",
+              "PRODUCT_BUNDLE_IDENTIFIER = local.spfantop.scriptwidget",
+          )
+          project.write_text(settings)
+          PYTHON
       - name: Build the Intel app and embedded widget
         run: |
           xcodebuild -version
