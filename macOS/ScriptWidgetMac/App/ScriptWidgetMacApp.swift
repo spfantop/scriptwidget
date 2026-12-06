@@ -142,7 +142,9 @@ struct ScriptWidgetMacApp: App {
     }
 
     private func registerWidgetPushSubscriptions() async {
-        guard let pushInfo = await WidgetCenter.shared.currentPushInfo,
+        #if compiler(>=6.2)
+        guard #available(macOS 26.0, *),
+              let pushInfo = await WidgetCenter.shared.currentPushInfo,
               let widgets = try? await WidgetCenter.shared.currentConfigurations() else { return }
         let packageNames = Set(widgets.compactMap {
             $0.widgetConfigurationIntent(of: ScriptWidgetAppIntent.self)?.Script
@@ -153,6 +155,7 @@ struct ScriptWidgetMacApp: App {
                 package: sharedScriptManager.getScriptPackage(packageName: packageName)
             )
         }
+        #endif
     }
 }
 
