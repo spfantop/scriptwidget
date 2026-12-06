@@ -28,7 +28,7 @@ jobs:
             plist="$bundle/Contents/Info.plist"
             test "$(plutil -extract LSMinimumSystemVersion raw "$plist")" = 15.0
             exe="$bundle/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$plist")"
-            lipo -verify_arch x86_64 "$exe"
+            lipo "$exe" -verify_arch x86_64
             xcrun vtool -show-build "$exe" | grep -Eq 'minos 15\.0(\.0)?$'
           done
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/ScriptWidget.zip"
