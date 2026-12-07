@@ -49,16 +49,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls {
-            if let destination = DesktopToolDestination(url: url) {
-                Self.openDesktopTool(destination)
-                continue
-            }
-            guard let scheme = url.scheme?.lowercased(),
-                  scheme != kDeepLinkDefaultScheme,
-                  scheme != "scriptwidget" else { continue }
-            if !openWidgetURL(url) { reportUnavailableLink() }
+        for url in urls { handleIncomingURL(url) }
+    }
+
+    @MainActor
+    func handleIncomingURL(_ url: URL) {
+        if let destination = DesktopToolDestination(url: url) {
+            Self.openDesktopTool(destination)
+            return
         }
+        guard let scheme = url.scheme?.lowercased(),
+              scheme != kDeepLinkDefaultScheme, scheme != "scriptwidget" else { return }
+        if !openWidgetURL(url) { reportUnavailableLink() }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

@@ -57,6 +57,7 @@ struct ScriptWidgetMacApp: App {
                     }
                 }
                     .modifier(CalendarAccessPresentationModifier())
+                    .onOpenURL { appDelegate.handleIncomingURL($0) }
                     .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)
                         .merge(with: NotificationCenter.default.publisher(for: .NSCalendarDayChanged))) { _ in
                         WidgetCenter.shared.reloadAllTimelines()

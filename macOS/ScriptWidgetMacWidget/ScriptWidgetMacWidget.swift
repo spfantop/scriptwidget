@@ -182,6 +182,15 @@ struct ScriptWidgetWidgetElementRootView: View {
         self.data = data
     }
     
+    private var website: URL? {
+        let root = data.rootElement
+        let target = root.getPropString("linkurl") ?? (root.tagAsString() == "link" ? root.getPropString("url") : nil)
+        guard let target, let url = URL(string: target),
+              let scheme = url.scheme?.lowercased(), ["https", "http"].contains(scheme),
+              url.host != nil, url.user == nil, url.password == nil else { return nil }
+        return url
+    }
+
     @ViewBuilder
     var body: some View {
         ScriptWidgetElementView(
@@ -196,6 +205,7 @@ struct ScriptWidgetWidgetElementRootView: View {
             )
         )
         .modifier(ScriptWidgetContainerBackgroundModifier(data.rootElement))
+        .widgetURL(website)
     }
 }
 
