@@ -33,6 +33,8 @@ class ScriptWidgetElementContext {
         self.containerBackgroundElementID = containerBackgroundElement.map(ObjectIdentifier.init)
     }
 
+    var isWidgetPresentation: Bool { containerBackgroundElementID != nil }
+
     func usesContainerBackground(for element: ScriptWidgetRuntimeElement) -> Bool {
         containerBackgroundElementID == ObjectIdentifier(element)
     }
